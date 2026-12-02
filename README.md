@@ -52,7 +52,7 @@ Mark guest rooms with the room switch **Gästeraum**. The house switch **Gäste-
 - on: guest rooms get Heizung on (schedule on) and Thermostate steuern on, so they follow their own Komfort/Eco plan
 - off: Heizung off; once every thermostat of the room reports the off temperature, Thermostate steuern goes off too (switching control off at once would leave the last setpoint on the thermostat)
 
-The guest calendar only switches at the start (minus preheat) and end of an event, so you can switch by hand at any time and it holds until the next start or end. Works with any calendar entity, e.g. Local Calendar or CalDAV (iCloud).
+The guest calendar only switches at the start (minus preheat) and end of an event, so you can switch by hand at any time and it holds until the next start or end. Works with any calendar entity, e.g. Local Calendar or CalDAV (iCloud). Calendars are read every 5 minutes, 400 days ahead.
 
 ### Thermostat profiles
 
@@ -67,7 +67,7 @@ When a room has window contacts and "Thermostate steuern" is on, the thermostats
 
 ## Entities
 
-House: `select` Betriebsart (Normal/Party/Urlaub), `switch` Sommerbetrieb, Wärmeerzeuger steuern and Gäste-Komfort, `time` Party bis, `datetime` Urlaub ab/bis, `sensor` rooms heating (attributes list eco, manual and problem rooms).
+House: `select` Betriebsart (Normal/Party/Urlaub), `switch` Sommerbetrieb, Wärmeerzeuger steuern and Gäste-Komfort, `time` Party bis, `datetime` Urlaub ab/bis, `sensor` rooms heating (attributes list eco, manual and problem rooms), Nächster Urlaub and Nächster Besuch (start of the next or current calendar event, attributes end / summary / active).
 
 Per room: `climate` (presets plan/comfort/eco; changing the temperature is a manual change), `switch` Heizung / Zeitplan / Thermostate steuern / Gästeraum, `number` Komfort / Eco, `sensor` room temperature (virtual) and setpoint (with reason), `binary_sensor` Eco period / window / problem / manually changed, `button` back to plan / save for this period / send now.
 

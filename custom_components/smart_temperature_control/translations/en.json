@@ -198,6 +198,12 @@
       },
       "overview": {
         "name": "Rooms heating"
+      },
+      "next_vacation": {
+        "name": "Next vacation"
+      },
+      "next_guest_visit": {
+        "name": "Next guest visit"
       }
     },
     "binary_sensor": {

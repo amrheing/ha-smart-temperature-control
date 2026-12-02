@@ -198,6 +198,12 @@
       },
       "overview": {
         "name": "Räume heizen"
+      },
+      "next_vacation": {
+        "name": "Nächster Urlaub"
+      },
+      "next_guest_visit": {
+        "name": "Nächster Besuch"
       }
     },
     "binary_sensor": {
