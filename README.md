@@ -1,4 +1,4 @@
-# Smart Temperatur Control
+# Smart Temperature Control
 
 Home Assistant integration for room-by-room heating: week schedule per room (Komfort/Eco), window detection, manual changes that hold until the next switch point, one house mode (Normal / Party / Urlaub) plus a summer switch, and an optional heat source (e.g. a pellet boiler) that follows the house mode.
 
