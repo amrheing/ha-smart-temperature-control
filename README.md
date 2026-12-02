@@ -52,7 +52,7 @@ Mark guest rooms with the room switch **Gästeraum**. The house switch **Gäste-
 - on: guest rooms get Heizung on (schedule on) and Thermostate steuern on, so they follow their own Komfort/Eco plan
 - off: Heizung off; once every thermostat of the room reports the off temperature, Thermostate steuern goes off too (switching control off at once would leave the last setpoint on the thermostat)
 
-The guest calendar only switches at the start (minus preheat) and end of an event, so you can switch by hand at any time and it holds until the next start or end. Works with any calendar entity, e.g. Local Calendar or CalDAV (iCloud). Calendars are read every 5 minutes, 400 days ahead.
+The guest calendar only switches at the start (minus preheat) and end of an event, so you can switch by hand at any time and it holds until the next start or end. Works with any calendar entity: Local Calendar, CalDAV (iCloud) or Google Calendar. Calendars are read every 5 minutes, 400 days ahead.
 
 ### Thermostat profiles
 
