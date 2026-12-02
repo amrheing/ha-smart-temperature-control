@@ -40,6 +40,9 @@ CONF_SENSOR_MIN: Final = "sensor_min"
 CONF_SENSOR_MAX: Final = "sensor_max"
 CONF_SENSOR_MAX_JUMP: Final = "sensor_max_jump"
 CONF_SENSOR_STALE: Final = "sensor_stale"
+CONF_VACATION_CALENDAR: Final = "vacation_calendar"
+CONF_GUEST_CALENDAR: Final = "guest_calendar"
+CONF_GUEST_PREHEAT: Final = "guest_preheat"
 
 HEAT_SOURCE_NONE: Final = "none"
 HEAT_SOURCE_ENTITY: Final = "entity"
@@ -56,6 +59,8 @@ DEFAULT_SENSOR_MAX: Final = 40.0
 DEFAULT_SENSOR_MAX_JUMP: Final = 3.0  # Kelvin within JUMP_WINDOW
 DEFAULT_SENSOR_STALE: Final = 60  # minutes
 JUMP_WINDOW_MINUTES: Final = 5
+DEFAULT_GUEST_PREHEAT: Final = 120  # minutes before a guest event starts
+CALENDAR_LOOKAHEAD_DAYS: Final = 400
 
 SETPOINT_TOLERANCE: Final = 0.3
 MIN_SETPOINT: Final = 5.0

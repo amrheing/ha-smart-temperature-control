@@ -21,6 +21,8 @@ from .const import (
     CONF_AREA,
     CONF_EXT_INTERVAL,
     CONF_EXTERNAL_INPUTS,
+    CONF_GUEST_CALENDAR,
+    CONF_GUEST_PREHEAT,
     CONF_HEAT_SOURCE,
     CONF_HEAT_SOURCE_ENTITY,
     CONF_MAP_NORMAL,
@@ -38,10 +40,12 @@ from .const import (
     CONF_SENSOR_STALE,
     CONF_SENSORS,
     CONF_THERMOSTATS,
+    CONF_VACATION_CALENDAR,
     CONF_VERIFY_DELAY,
     CONF_WINDOW_DELAY,
     CONF_WINDOWS,
     DEFAULT_EXT_INTERVAL,
+    DEFAULT_GUEST_PREHEAT,
     DEFAULT_OFF_TEMPERATURE,
     DEFAULT_RETRIES,
     DEFAULT_SENSOR_MAX,
@@ -69,6 +73,7 @@ DEFAULT_OPTIONS = {
     CONF_SENSOR_MAX_JUMP: DEFAULT_SENSOR_MAX_JUMP,
     CONF_SENSOR_STALE: DEFAULT_SENSOR_STALE,
     CONF_HEAT_SOURCE: HEAT_SOURCE_NONE,
+    CONF_GUEST_PREHEAT: DEFAULT_GUEST_PREHEAT,
 }
 
 
@@ -125,6 +130,13 @@ class StcOptionsFlow(OptionsFlow):
                 vol.Required(CONF_SENSOR_MAX_JUMP, default=opts[CONF_SENSOR_MAX_JUMP]): _num(0.5, 20, 0.5, "K"),
                 vol.Required(CONF_SENSOR_STALE, default=opts[CONF_SENSOR_STALE]): _num(5, 600, 5, "min"),
                 vol.Optional(CONF_NOTIFY, description={"suggested_value": opts.get(CONF_NOTIFY)}): selector.TextSelector(),
+                vol.Optional(
+                    CONF_VACATION_CALENDAR, description={"suggested_value": opts.get(CONF_VACATION_CALENDAR)}
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
+                vol.Optional(
+                    CONF_GUEST_CALENDAR, description={"suggested_value": opts.get(CONF_GUEST_CALENDAR)}
+                ): selector.EntitySelector(selector.EntitySelectorConfig(domain="calendar")),
+                vol.Required(CONF_GUEST_PREHEAT, default=opts[CONF_GUEST_PREHEAT]): _num(0, 1440, 15, "min"),
                 vol.Required(CONF_HEAT_SOURCE, default=opts[CONF_HEAT_SOURCE]): selector.SelectSelector(
                     selector.SelectSelectorConfig(options=[HEAT_SOURCE_NONE, HEAT_SOURCE_ENTITY], translation_key="heat_source")
                 ),
