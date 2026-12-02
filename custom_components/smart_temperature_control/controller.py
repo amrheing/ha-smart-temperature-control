@@ -23,6 +23,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CALENDAR_INTERVAL,
     CALENDAR_LOOKAHEAD_DAYS,
     CONF_EXT_INTERVAL,
     CONF_GUEST_CALENDAR,
@@ -105,6 +106,16 @@ def _iso(value: datetime | None) -> str | None:
 
 def _parse(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value) if value else None
+
+
+def _spans(events: list[dict], now: datetime) -> list[tuple[datetime, datetime, str]]:
+    """Events not yet over, as (start, end, summary), earliest first."""
+    out = []
+    for ev in events:
+        start, end = _event_time(ev.get("start")), _event_time(ev.get("end"))
+        if start is not None and end is not None and end > now:
+            out.append((start, end, str(ev.get("summary") or "")))
+    return sorted(out, key=lambda x: (x[0], x[1]))
 
 
 def _event_time(value: Any) -> datetime | None:
@@ -453,6 +464,8 @@ class House:
         self.heat_source: HeatSource = build_heat_source(hass, dict(entry.options))
         self._unsubs: list[Callable[[], None]] = []
         self._last_source_mode: str | None = None
+        self._last_calendar_check: datetime | None = None
+        self.next_events: dict[str, dict | None] = {}
 
     # ----- options ----------------------------------------------------------
     @property
@@ -604,33 +617,44 @@ class House:
         return list((resp or {}).get(entity_id, {}).get("events", []))
 
     async def async_check_calendars(self, now: datetime | None = None) -> None:
+        """Read both calendars once (lookahead CALENDAR_LOOKAHEAD_DAYS)."""
         now = now or dt_util.now()
+        self._last_calendar_check = now
+        horizon = now + timedelta(days=CALENDAR_LOOKAHEAD_DAYS)
+        changed = False
         if self.guest_calendar:
-            events = await self._async_events(self.guest_calendar, now, now + self.guest_preheat + timedelta(seconds=1))
+            events = await self._async_events(self.guest_calendar, now, horizon)
             if events is not None:
-                active = any(
-                    (end := _event_time(e.get("end"))) is not None and end > now for e in events
-                )
+                spans = _spans(events, now)
+                changed |= self._set_next("guest", spans)
+                preheat = self.guest_preheat
+                active = any(start - preheat <= now < end for start, end, _ in spans)
                 if active != bool(self.h.get("guest_calendar_active", False)):
                     # only edges switch, so a manual change holds until the next start or end
                     self.h["guest_calendar_active"] = active
                     self.set_guest(active)
+        elif self.next_events.pop("guest", None) is not None:
+            changed = True
         if self.vacation_calendar:
-            events = await self._async_events(
-                self.vacation_calendar, now, now + timedelta(days=CALENDAR_LOOKAHEAD_DAYS)
-            )
+            events = await self._async_events(self.vacation_calendar, now, horizon)
             if events is not None:
-                self._sync_vacation(events, now)
+                spans = _spans(events, now)
+                changed |= self._set_next("vacation", spans)
+                self._sync_vacation(spans)
+        elif self.next_events.pop("vacation", None) is not None:
+            changed = True
+        if changed:
+            async_dispatcher_send(self.hass, SIGNAL_HOUSE_UPDATED.format(self.entry.entry_id))
 
-    def _sync_vacation(self, events: list[dict], now: datetime) -> None:
+    def _set_next(self, key: str, spans: list[tuple[datetime, datetime, str]]) -> bool:
+        nxt = {"start": spans[0][0], "end": spans[0][1], "summary": spans[0][2]} if spans else None
+        if self.next_events.get(key) == nxt:
+            return False
+        self.next_events[key] = nxt
+        return True
+
+    def _sync_vacation(self, spans: list[tuple[datetime, datetime, str]]) -> None:
         """The next vacation event fills Urlaub ab/bis; manual values hold until the calendar changes."""
-        spans = sorted(
-            (s, e)
-            for ev in events
-            if (s := _event_time(ev.get("start"))) is not None
-            and (e := _event_time(ev.get("end"))) is not None
-            and e > now
-        )
         key = f"{spans[0][0].isoformat()}|{spans[0][1].isoformat()}" if spans else None
         last = self.h.get("vacation_calendar_key")
         if key == last:
@@ -692,7 +716,9 @@ class House:
                 st = self.hass.states.get(entity_id)
                 if st is None or st.state == "unavailable":
                     self.record(entity_id, "offline_min", int(TICK.total_seconds() // 60))
-        await self.async_check_calendars(now)
+        last = self._last_calendar_check
+        if last is None or now - last >= CALENDAR_INTERVAL - timedelta(seconds=5):
+            await self.async_check_calendars(now)
         await self.async_refresh_all()
 
     async def _feed(self, _now: datetime) -> None:

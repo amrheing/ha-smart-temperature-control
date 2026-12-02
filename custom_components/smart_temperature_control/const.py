@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "smart_temperature_control"
@@ -61,6 +62,7 @@ DEFAULT_SENSOR_STALE: Final = 60  # minutes
 JUMP_WINDOW_MINUTES: Final = 5
 DEFAULT_GUEST_PREHEAT: Final = 120  # minutes before a guest event starts
 CALENDAR_LOOKAHEAD_DAYS: Final = 400
+CALENDAR_INTERVAL: Final = timedelta(minutes=5)  # calendars (e.g. iCloud) are read live, so not every minute
 
 SETPOINT_TOLERANCE: Final = 0.3
 MIN_SETPOINT: Final = 5.0

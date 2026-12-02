@@ -40,8 +40,8 @@ async def setup(hass: HomeAssistant, freezer: FrozenDateTimeFactory):
     tz = dt_util.get_default_time_zone()
     freezer.move_to(datetime(2026, 12, 2, 12, 0, tzinfo=tz))
     _trv(hass, 5)
-    events: dict[str, list[dict]] = {"calendar.gaeste": [], "calendar.urlaub": []}
-    hass.states.async_set("calendar.gaeste", "off")
+    events: dict[str, list[dict]] = {"calendar.gaste": [], "calendar.urlaub": []}
+    hass.states.async_set("calendar.gaste", "off")
     hass.states.async_set("calendar.urlaub", "off")
 
     async def _get_events(call: ServiceCall):
@@ -57,7 +57,7 @@ async def setup(hass: HomeAssistant, freezer: FrozenDateTimeFactory):
         return out
 
     hass.services.async_register("calendar", "get_events", _get_events, supports_response=SupportsResponse.ONLY)
-    options = {**DEFAULT_OPTIONS, "guest_calendar": "calendar.gaeste", "vacation_calendar": "calendar.urlaub",
+    options = {**DEFAULT_OPTIONS, "guest_calendar": "calendar.gaste", "vacation_calendar": "calendar.urlaub",
                "guest_preheat": 120}
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -100,7 +100,7 @@ async def test_guest_calendar_edges_and_manual_override(hass, setup):
     house, room, _, events = setup
     house.set_guest_room(room, True)
     now = dt_util.now()
-    events["calendar.gaeste"].append(
+    events["calendar.gaste"].append(
         {"start": (now + timedelta(hours=3)).isoformat(), "end": (now + timedelta(days=2)).isoformat(), "summary": "Besuch"}
     )
     await house.async_check_calendars(now)
@@ -144,3 +144,22 @@ async def test_vacation_calendar_removed_event_clears_calendar_values(hass, setu
     await house.async_check_calendars()
     await hass.async_block_till_done()
     assert house.vacation_start is None and house.vacation_end is None
+
+
+async def test_next_event_sensors(hass, setup):
+    house, _, _, events = setup
+    events["calendar.urlaub"].append({"start": "2027-01-13", "end": "2027-01-21", "summary": "Ocean Race"})
+    events["calendar.gaste"].append({"start": "2026-12-20T15:00:00+01:00", "end": "2026-12-27T11:00:00+01:00", "summary": "Besuch"})
+    await house.async_check_calendars()
+    await hass.async_block_till_done()
+    vac = hass.states.get("sensor.heizung_haus_next_vacation")
+    assert dt_util.parse_datetime(vac.state) == dt_util.start_of_local_day(datetime(2027, 1, 13))
+    assert vac.attributes["summary"] == "Ocean Race"
+    assert vac.attributes["calendar"] == "calendar.urlaub"
+    guest = hass.states.get("sensor.heizung_haus_next_guest_visit")
+    assert guest.attributes["summary"] == "Besuch"
+    assert guest.attributes["active"] is False
+    events["calendar.gaste"].clear()
+    await house.async_check_calendars()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.heizung_haus_next_guest_visit").state == "unknown"
