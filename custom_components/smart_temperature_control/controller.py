@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 import logging
 from typing import Any
 
@@ -23,7 +23,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CALENDAR_LOOKAHEAD_DAYS,
     CONF_EXT_INTERVAL,
+    CONF_GUEST_CALENDAR,
+    CONF_GUEST_PREHEAT,
     CONF_EXTERNAL_INPUTS,
     CONF_NAME,
     CONF_NOTIFY,
@@ -36,12 +39,14 @@ from .const import (
     CONF_SENSOR_STALE,
     CONF_SENSORS,
     CONF_THERMOSTATS,
+    CONF_VACATION_CALENDAR,
     CONF_VERIFY_DELAY,
     CONF_WINDOW_DELAY,
     CONF_WINDOWS,
     DEFAULT_COMFORT,
     DEFAULT_ECO,
     DEFAULT_EXT_INTERVAL,
+    DEFAULT_GUEST_PREHEAT,
     DEFAULT_OFF_TEMPERATURE,
     DEFAULT_RETRIES,
     DEFAULT_SENSOR_MAX,
@@ -102,6 +107,21 @@ def _parse(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value) if value else None
 
 
+def _event_time(value: Any) -> datetime | None:
+    """Start/end of a calendar event: ISO datetime or (all-day) date."""
+    if isinstance(value, datetime):
+        return dt_util.as_local(value)
+    if isinstance(value, date):
+        return dt_util.start_of_local_day(value)
+    if not isinstance(value, str):
+        return None
+    parsed = dt_util.parse_datetime(value)
+    if parsed is not None:
+        return dt_util.as_local(parsed) if parsed.tzinfo else parsed.replace(tzinfo=dt_util.get_default_time_zone())
+    day = dt_util.parse_date(value)
+    return dt_util.start_of_local_day(day) if day else None
+
+
 class Room:
     """One room: config from its subentry, state in the house store."""
 
@@ -125,6 +145,8 @@ class Room:
         stored.setdefault("days", default_days())
         stored.setdefault("override", None)
         stored.setdefault("control", False)  # read-only until switched on
+        stored.setdefault("guest", False)  # guest room: follows the house switch "Gäste-Komfort"
+        stored.setdefault("release_control", False)  # control off once the TRVs report off
         self.stored = stored
         self.filter = PlausibilityFilter()
         self.temperature = RoomTemperature(None, "none")
@@ -151,6 +173,8 @@ class Room:
         for key in ("comfort", "eco"):
             if key in values:
                 values[key] = max(MIN_SETPOINT, min(MAX_SETPOINT, float(values[key])))
+        if values.get("on") or values.get("control") is False:
+            values.setdefault("release_control", False)
         self.stored.update(values)
         if "on" in values or "schedule_enabled" in values:
             self.stored["override"] = None
@@ -243,7 +267,28 @@ class Room:
             self._sent.clear()
         await self.async_disable_trv_window_detection()
         await self._async_apply()
+        self._release_control_when_off()
         async_dispatcher_send(self.hass, SIGNAL_ROOM_UPDATED.format(self.id))
+
+    def _release_control_when_off(self) -> None:
+        """Guest room switched off: stop controlling once every TRV reports off.
+
+        Turning control off right away would leave the last comfort setpoint
+        on the thermostats, so it waits until the off setpoint has arrived.
+        """
+        s = self.stored
+        if not s.get("release_control") or not self.control:
+            return
+        if s["on"]:
+            s["release_control"] = False
+            self.house.save()
+            return
+        if not self.decision.resting or any(self._commands(e) for e in self.thermostats):
+            return
+        s["control"] = False
+        s["release_control"] = False
+        self._cancel_verify()
+        self.house.save()
 
     # ----- actuator ---------------------------------------------------------
     def _profile(self, entity_id: str) -> trv.Profile:
@@ -389,6 +434,7 @@ class Room:
             "sensors": {r.entity_id: {"value": r.value, "status": r.status} for r in self.temperature.readings},
             "override": self.override,
             "problem": self.problem,
+            "guest_room": bool(self.stored.get("guest")),
             "devices": [
                 {**trv.device_health(self.hass, e), "stats": self.house.stats(e)} for e in self.thermostats
             ],
@@ -453,6 +499,26 @@ class House:
         return bool(self.h.get("control_heat_source", False))
 
     @property
+    def guest(self) -> bool:
+        return bool(self.h.get("guest", False))
+
+    @property
+    def guest_rooms(self) -> list[Room]:
+        return [r for r in self.rooms.values() if r.stored.get("guest")]
+
+    @property
+    def guest_calendar(self) -> str | None:
+        return self._opt.get(CONF_GUEST_CALENDAR) or None
+
+    @property
+    def vacation_calendar(self) -> str | None:
+        return self._opt.get(CONF_VACATION_CALENDAR) or None
+
+    @property
+    def guest_preheat(self) -> timedelta:
+        return timedelta(minutes=float(self._opt.get(CONF_GUEST_PREHEAT, DEFAULT_GUEST_PREHEAT)))
+
+    @property
     def party_until(self) -> time:
         return dt_util.parse_time(self.h.get("party_until", "23:30")) or time(23, 30)
 
@@ -499,6 +565,85 @@ class House:
         self.h.update(values)
         self.save()
         self.hass.async_create_task(self.async_refresh_all())
+
+    # ----- guests --------------------------------------------------------------
+    def set_guest(self, on: bool) -> None:
+        """Gäste-Komfort: guest rooms heat and are controlled, else off and released."""
+        self.h["guest"] = on
+        self.save()
+        for room in self.guest_rooms:
+            self.apply_guest(room)
+        async_dispatcher_send(self.hass, SIGNAL_HOUSE_UPDATED.format(self.entry.entry_id))
+
+    def apply_guest(self, room: Room) -> None:
+        if self.guest:
+            room.update(on=True, schedule_enabled=True, control=True, release_control=False)
+        elif room.stored["on"] or room.control:
+            room.update(on=False, release_control=room.control)
+
+    def set_guest_room(self, room: Room, guest: bool) -> None:
+        room.update(guest=guest)
+        if guest:
+            self.apply_guest(room)
+
+    # ----- calendars -------------------------------------------------------------
+    async def _async_events(self, entity_id: str, start: datetime, end: datetime) -> list[dict] | None:
+        if self.hass.states.get(entity_id) is None:
+            return None
+        try:
+            resp = await self.hass.services.async_call(
+                "calendar",
+                "get_events",
+                {ATTR_ENTITY_ID: entity_id, "start_date_time": start, "end_date_time": end},
+                blocking=True,
+                return_response=True,
+            )
+        except Exception as err:  # noqa: BLE001 - a calendar problem must not stop the heating
+            _LOGGER.debug("Calendar %s not readable: %s", entity_id, err)
+            return None
+        return list((resp or {}).get(entity_id, {}).get("events", []))
+
+    async def async_check_calendars(self, now: datetime | None = None) -> None:
+        now = now or dt_util.now()
+        if self.guest_calendar:
+            events = await self._async_events(self.guest_calendar, now, now + self.guest_preheat + timedelta(seconds=1))
+            if events is not None:
+                active = any(
+                    (end := _event_time(e.get("end"))) is not None and end > now for e in events
+                )
+                if active != bool(self.h.get("guest_calendar_active", False)):
+                    # only edges switch, so a manual change holds until the next start or end
+                    self.h["guest_calendar_active"] = active
+                    self.set_guest(active)
+        if self.vacation_calendar:
+            events = await self._async_events(
+                self.vacation_calendar, now, now + timedelta(days=CALENDAR_LOOKAHEAD_DAYS)
+            )
+            if events is not None:
+                self._sync_vacation(events, now)
+
+    def _sync_vacation(self, events: list[dict], now: datetime) -> None:
+        """The next vacation event fills Urlaub ab/bis; manual values hold until the calendar changes."""
+        spans = sorted(
+            (s, e)
+            for ev in events
+            if (s := _event_time(ev.get("start"))) is not None
+            and (e := _event_time(ev.get("end"))) is not None
+            and e > now
+        )
+        key = f"{spans[0][0].isoformat()}|{spans[0][1].isoformat()}" if spans else None
+        last = self.h.get("vacation_calendar_key")
+        if key == last:
+            return
+        self.h["vacation_calendar_key"] = key
+        if spans:
+            self.set_house(vacation_start=spans[0][0], vacation_end=spans[0][1])
+            return
+        # event removed: clear only what the calendar had set
+        if last and f"{self.h.get('vacation_start')}|{self.h.get('vacation_end')}" == last:
+            self.set_house(vacation_start=None, vacation_end=None)
+        else:
+            self.save()
 
     # ----- lifecycle ----------------------------------------------------------
     async def async_load(self) -> None:
@@ -547,6 +692,7 @@ class House:
                 st = self.hass.states.get(entity_id)
                 if st is None or st.state == "unavailable":
                     self.record(entity_id, "offline_min", int(TICK.total_seconds() // 60))
+        await self.async_check_calendars(now)
         await self.async_refresh_all()
 
     async def _feed(self, _now: datetime) -> None:

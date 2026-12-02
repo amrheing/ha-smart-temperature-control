@@ -26,6 +26,9 @@ Then *Settings → Devices & services → Add integration → Smart Temperatur C
 | Stale after | 60 min | A sensor without a new value is ignored |
 | Notify service | – | e.g. `notify.mobile_app_iphone`, gets problem messages |
 | Heat source | none | `entity`: control a select / switch from the house mode |
+| Vacation calendar | – | Calendar whose next event fills Urlaub ab/bis (values entered by hand stay until the event changes; a deleted event clears what it had set) |
+| Guest calendar | – | Calendar whose events switch Gäste-Komfort on at start minus preheat and off at the end |
+| Guests: preheat | 120 min | How long before a guest event Gäste-Komfort switches on |
 
 **Heat source mapping** (step after choosing `entity`): pick a `select`, `input_select`, `switch` or `input_boolean` and the option for each state. Example for the KWB Comfort 4 integration:
 
@@ -42,6 +45,15 @@ Nothing is sent to the heat source until the house switch "Wärmeerzeuger steuer
 
 Name, area, one or more thermostats (all get the same setpoint), optional temperature sensors (averaged, implausible ones ignored, fallback is the thermostats' own sensor), window contacts with delay, and the thermostat profile. In the second step you can pick number entities that take an external room temperature; matching ones on the same device are suggested.
 
+### Guests (Gäste-Komfort)
+
+Mark guest rooms with the room switch **Gästeraum**. The house switch **Gäste-Komfort** then drives them:
+
+- on: guest rooms get Heizung on (schedule on) and Thermostate steuern on, so they follow their own Komfort/Eco plan
+- off: Heizung off; once every thermostat of the room reports the off temperature, Thermostate steuern goes off too (switching control off at once would leave the last setpoint on the thermostat)
+
+The guest calendar only switches at the start (minus preheat) and end of an event, so you can switch by hand at any time and it holds until the next start or end. Works with any calendar entity, e.g. Local Calendar or CalDAV (iCloud).
+
 ### Thermostat profiles
 
 | Profile | Off | Notes |
@@ -55,9 +67,9 @@ When a room has window contacts and "Thermostate steuern" is on, the thermostats
 
 ## Entities
 
-House: `select` Betriebsart (Normal/Party/Urlaub), `switch` Sommerbetrieb and Wärmeerzeuger steuern, `time` Party bis, `datetime` Urlaub ab/bis, `sensor` rooms heating (attributes list eco, manual and problem rooms).
+House: `select` Betriebsart (Normal/Party/Urlaub), `switch` Sommerbetrieb, Wärmeerzeuger steuern and Gäste-Komfort, `time` Party bis, `datetime` Urlaub ab/bis, `sensor` rooms heating (attributes list eco, manual and problem rooms).
 
-Per room: `climate` (presets plan/comfort/eco; changing the temperature is a manual change), `switch` Heizung / Zeitplan / Thermostate steuern, `number` Komfort / Eco, `sensor` room temperature (virtual) and setpoint (with reason), `binary_sensor` Eco period / window / problem / manually changed, `button` back to plan / save for this period / send now.
+Per room: `climate` (presets plan/comfort/eco; changing the temperature is a manual change), `switch` Heizung / Zeitplan / Thermostate steuern / Gästeraum, `number` Komfort / Eco, `sensor` room temperature (virtual) and setpoint (with reason), `binary_sensor` Eco period / window / problem / manually changed, `button` back to plan / save for this period / send now.
 
 ### Priority
 

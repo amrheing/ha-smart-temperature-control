@@ -82,7 +82,14 @@
           "sensor_max_jump": "Max. Sprung in 5 min",
           "sensor_stale": "Fühler veraltet nach",
           "notify_service": "Benachrichtigung (z. B. notify.mobile_app_x)",
-          "heat_source": "Wärmeerzeuger"
+          "heat_source": "Wärmeerzeuger",
+          "vacation_calendar": "Urlaubskalender",
+          "guest_calendar": "Gästekalender",
+          "guest_preheat": "Gäste: vorheizen vor Terminbeginn"
+        },
+        "data_description": {
+          "vacation_calendar": "Der nächste Termin füllt Urlaub ab/bis. Von Hand eingetragene Werte bleiben, bis sich der Termin ändert.",
+          "guest_calendar": "Termine schalten Gäste-Komfort bei Beginn (minus Vorheizzeit) ein und am Ende aus. Von Hand umschalten geht jederzeit."
         }
       },
       "heat_source": {
@@ -143,6 +150,12 @@
       },
       "control_heat_source": {
         "name": "Wärmeerzeuger steuern"
+      },
+      "guest": {
+        "name": "Gäste-Komfort"
+      },
+      "guest_room": {
+        "name": "Gästeraum"
       }
     },
     "number": {

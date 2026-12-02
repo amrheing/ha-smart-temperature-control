@@ -82,7 +82,14 @@
           "sensor_max_jump": "Max jump within 5 min",
           "sensor_stale": "Sensor stale after",
           "notify_service": "Notify service (e.g. notify.mobile_app_x)",
-          "heat_source": "Heat source"
+          "heat_source": "Heat source",
+          "vacation_calendar": "Vacation calendar",
+          "guest_calendar": "Guest calendar",
+          "guest_preheat": "Guests: preheat before event start"
+        },
+        "data_description": {
+          "vacation_calendar": "The next event fills vacation start/end. Values entered by hand stay until the event changes.",
+          "guest_calendar": "Events switch guest comfort on at start (minus preheat) and off at the end. You can switch by hand at any time."
         }
       },
       "heat_source": {
@@ -143,6 +150,12 @@
       },
       "control_heat_source": {
         "name": "Control heat source"
+      },
+      "guest": {
+        "name": "Guest comfort"
+      },
+      "guest_room": {
+        "name": "Guest room"
       }
     },
     "number": {
