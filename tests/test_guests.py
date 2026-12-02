@@ -155,6 +155,7 @@ async def test_next_event_sensors(hass, setup):
     vac = hass.states.get("sensor.heizung_haus_next_vacation")
     assert dt_util.parse_datetime(vac.state) == dt_util.start_of_local_day(datetime(2027, 1, 13))
     assert vac.attributes["summary"] == "Ocean Race"
+    assert vac.attributes["calendar"] == "calendar.urlaub"
     guest = hass.states.get("sensor.heizung_haus_next_guest_visit")
     assert guest.attributes["summary"] == "Besuch"
     assert guest.attributes["active"] is False

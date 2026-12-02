@@ -104,10 +104,13 @@ class NextEventSensor(HouseEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         ev = self._event
+        h = self.house
+        calendar = h.vacation_calendar if self._calendar == "vacation" else h.guest_calendar
         if not ev:
-            return {"end": None, "summary": None, "active": False}
+            return {"calendar": calendar, "end": None, "summary": None, "active": False}
         now = dt_util.now()
         return {
+            "calendar": calendar,
             "end": ev["end"].isoformat(),
             "summary": ev["summary"],
             "active": ev["start"] <= now < ev["end"],
