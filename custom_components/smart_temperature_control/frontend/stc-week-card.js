@@ -158,6 +158,8 @@ class StcRoomsCard extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
     this._open = null;
+    this._pending = {}; // entity -> {value, kind, timer, expire}
+    this._touch = 0;
   }
 
   getCardSize() {
@@ -194,12 +196,88 @@ class StcRoomsCard extends HTMLElement {
     ids.forEach((c) => (hass.states[c]?.attributes.thermostats || []).forEach((t) => watch.push(t)));
     ids.forEach((c) => ["comfort", "eco"].forEach((k) => watch.push(this._sib(c, "number", k))));
     ids.forEach((c) => watch.push(this._sib(c, "switch", "schedule_enabled"), this._sib(c, "switch", "control")));
+    this._settlePending();
     const key = JSON.stringify(watch.map((e) => e && hass.states[e] && [hass.states[e].state, hass.states[e].attributes]));
     if (key !== this._key) {
       this._key = key;
-      this._render();
+      // Rebuilding the card replaces the button under the finger, so a tap that
+      // lands during a rebuild is lost. Wait until the user has stopped tapping.
+      if (this._busy()) this._deferRender();
+      else this._render();
     }
     if (this._week) this._week.hass = hass;
+  }
+
+  _busy() {
+    return Date.now() - this._touch < 1500 || Object.values(this._pending).some((p) => p.timer);
+  }
+
+  _deferRender() {
+    clearTimeout(this._defer);
+    this._defer = setTimeout(() => (this._busy() ? this._deferRender() : this._render()), 1600);
+  }
+
+  // current value of a climate target or a number entity
+  _actual(e, kind) {
+    const st = this._hass.states[e];
+    if (!st) return NaN;
+    return Number(kind === "climate" ? st.attributes.temperature : st.state);
+  }
+
+  _shown(e, actual) {
+    const p = this._pending[e];
+    return p ? p.value : actual;
+  }
+
+  // +/- taps are collected and sent once, so quick taps add up (+0.5 +0.5 = +1.0)
+  _bump(e, delta, kind) {
+    const st = this._hass.states[e];
+    if (!st) return;
+    const at = st.attributes;
+    const lo = Number(kind === "climate" ? at.min_temp ?? 5 : at.min ?? 5);
+    const hi = Number(kind === "climate" ? at.max_temp ?? 30 : at.max ?? 30);
+    const p = this._pending[e];
+    if (p) {
+      clearTimeout(p.timer);
+      clearTimeout(p.expire);
+    }
+    const base = p ? p.value : this._actual(e, kind);
+    if (isNaN(base)) return;
+    const value = Math.min(hi, Math.max(lo, Math.round((base + delta) * 2) / 2));
+    this._pending[e] = { value, kind, timer: setTimeout(() => this._commit(e), 900) };
+    this._showPending(e);
+  }
+
+  _commit(e) {
+    const p = this._pending[e];
+    if (!p) return;
+    p.timer = null;
+    if (p.kind === "climate") this._call("climate", "set_temperature", { entity_id: e, temperature: p.value });
+    else this._call("number", "set_value", { entity_id: e, value: p.value });
+    // give up waiting for the confirmation after a while and show the real value again
+    p.expire = setTimeout(() => {
+      delete this._pending[e];
+      this._render();
+    }, 8000);
+  }
+
+  _settlePending() {
+    Object.entries(this._pending).forEach(([e, p]) => {
+      if (!p.timer && Math.abs(this._actual(e, p.kind) - p.value) < 0.01) {
+        clearTimeout(p.expire);
+        delete this._pending[e];
+      }
+    });
+  }
+
+  _showPending(e) {
+    const p = this._pending[e];
+    if (!this.shadowRoot || !p) return;
+    this.shadowRoot.querySelectorAll("[data-show]").forEach((el) => {
+      if (el.dataset.show !== e) return;
+      el.textContent = this._fmt(p.value);
+      el.classList.add("pending");
+    });
   }
 
   _fmt(v) {
@@ -241,7 +319,13 @@ class StcRoomsCard extends HTMLElement {
   }
 
   _render() {
-    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      const mark = () => (this._touch = Date.now());
+      this.shadowRoot.addEventListener("pointerdown", mark, { capture: true });
+      this.shadowRoot.addEventListener("pointerup", mark, { capture: true });
+    }
+    clearTimeout(this._defer);
     const h = this._hass;
     const ids = this._rooms();
     let boxes = "";
@@ -292,8 +376,10 @@ class StcRoomsCard extends HTMLElement {
     const on = st.state !== "off";
     const zp = sched && h.states[sched]?.state === "on";
     const ctl = control && h.states[control]?.state === "on";
-    const comfort = h.states[this._sib(c, "number", "comfort")]?.state;
-    const eco = h.states[this._sib(c, "number", "eco")]?.state;
+    const comfortE = this._sib(c, "number", "comfort");
+    const ecoE = this._sib(c, "number", "eco");
+    const comfort = h.states[comfortE]?.state;
+    const eco = h.states[ecoE]?.state;
     const canStep = !a.resting && a.reason !== "window";
     const sensors = Object.entries(a.sensors || {})
       .map(([e, s]) => {
@@ -318,7 +404,7 @@ class StcRoomsCard extends HTMLElement {
       ${manual}
       <div class="col">
         <div class="dhead"><h3>${this._name(c, st)}</h3><button class="x" data-act="close" aria-label="Schließen">×</button></div>
-        <div class="dial"><span class="lbl">Soll</span><span class="big">${this._fmt(a.temperature)}</span><span class="lbl">Raum ${this._fmt(a.current_temperature)}</span></div>
+        <div class="dial"><span class="lbl">Soll</span><span class="big${this._pending[c] ? " pending" : ""}" data-show="${c}">${this._fmt(this._shown(c, a.temperature))}</span><span class="lbl">Raum ${this._fmt(a.current_temperature)}</span></div>
         <div class="steps"><button class="round" data-act="step" data-d="-0.5" data-e="${c}" ${canStep ? "" : "disabled"} aria-label="Temperatur senken">−</button>
           <span class="hint">± gilt bis zum nächsten Schaltpunkt</span>
           <button class="round" data-act="step" data-d="0.5" data-e="${c}" ${canStep ? "" : "disabled"} aria-label="Temperatur erhöhen">+</button></div>
@@ -331,9 +417,9 @@ class StcRoomsCard extends HTMLElement {
       </div>
       <div class="col wide2">
         <div id="week"></div>
-        <div class="two">
-          <div class="num"><button class="round" data-act="num" data-e="${this._sib(c, "number", "comfort")}" data-v="${Number(comfort) - 0.5}" aria-label="Komfort senken">−</button><span>Komfort<br><strong>${this._fmt(comfort)}</strong></span><button class="round" data-act="num" data-e="${this._sib(c, "number", "comfort")}" data-v="${Number(comfort) + 0.5}" aria-label="Komfort erhöhen">+</button></div>
-          <div class="num"><button class="round" data-act="num" data-e="${this._sib(c, "number", "eco")}" data-v="${Number(eco) - 0.5}" aria-label="Eco senken">−</button><span>Eco<br><strong>${this._fmt(eco)}</strong></span><button class="round" data-act="num" data-e="${this._sib(c, "number", "eco")}" data-v="${Number(eco) + 0.5}" aria-label="Eco erhöhen">+</button></div>
+        <div class="two nums">
+          <div class="num"><button class="round" data-act="num" data-e="${comfortE}" data-d="-0.5" aria-label="Komfort senken">−</button><span>Komfort<br><strong class="${this._pending[comfortE] ? "pending" : ""}" data-show="${comfortE}">${this._fmt(this._shown(comfortE, comfort))}</strong></span><button class="round" data-act="num" data-e="${comfortE}" data-d="0.5" aria-label="Komfort erhöhen">+</button></div>
+          <div class="num"><button class="round" data-act="num" data-e="${ecoE}" data-d="-0.5" aria-label="Eco senken">−</button><span>Eco<br><strong class="${this._pending[ecoE] ? "pending" : ""}" data-show="${ecoE}">${this._fmt(this._shown(ecoE, eco))}</strong></span><button class="round" data-act="num" data-e="${ecoE}" data-d="0.5" aria-label="Eco erhöhen">+</button></div>
         </div>
       </div>
       <div class="col">
@@ -353,7 +439,7 @@ class StcRoomsCard extends HTMLElement {
         this._render();
         break;
       case "step":
-        this._call("climate", "set_temperature", { entity_id: d.e, temperature: Number(st.attributes.temperature) + Number(d.d) });
+        this._bump(d.e, Number(d.d), "climate");
         break;
       case "heat":
         this._call("climate", "set_hvac_mode", { entity_id: d.e, hvac_mode: d.v });
@@ -370,7 +456,7 @@ class StcRoomsCard extends HTMLElement {
         if (d.e && d.e !== "null") this._call("switch", d.v === "on" ? "turn_on" : "turn_off", { entity_id: d.e });
         break;
       case "num":
-        if (d.e && d.e !== "null") this._call("number", "set_value", { entity_id: d.e, value: Number(d.v) });
+        if (d.e && d.e !== "null") this._bump(d.e, Number(d.d), "number");
         break;
     }
   }
@@ -383,7 +469,7 @@ class StcRoomsCard extends HTMLElement {
 StcRoomsCard.css = STC_THEME + `
   :host{display:block}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-flow:row dense;gap:10px}
-  button{font-family:inherit;cursor:pointer;color:inherit}
+  button{font-family:inherit;cursor:pointer;color:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none}
   .box{display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px;border-radius:var(--ha-card-border-radius,14px);min-height:44px;
     background:var(--stc-surface);border:var(--ha-card-border-width,1px) solid var(--stc-border);box-shadow:var(--ha-card-box-shadow,none);
     backdrop-filter:var(--ha-card-backdrop-filter,none);color:var(--primary-text-color)}
@@ -402,7 +488,11 @@ StcRoomsCard.css = STC_THEME + `
   .dial{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0}
   .big{font-size:44px;font-weight:700} .lbl{font-size:12px;color:var(--secondary-text-color)}
   .steps{display:flex;gap:16px;align-items:center;justify-content:center} .hint{font-size:12px;color:var(--secondary-text-color);max-width:150px;text-align:center}
-  .round{width:48px;height:48px;border-radius:24px;border:1px solid var(--stc-border);background:none;font-size:22px;flex:none}
+  .round{width:60px;height:60px;border-radius:30px;border:1px solid var(--stc-border);background:none;font-size:28px;line-height:1;flex:none;position:relative}
+  .round::after{content:"";position:absolute;inset:-8px;border-radius:50%}
+  .round:active{background:color-mix(in srgb,var(--stc-accent) 25%,transparent)}
+  .pending{color:var(--stc-accent)}
+  .two.nums{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
   .round[disabled]{opacity:.35;cursor:default}
   .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tog{min-height:44px;border-radius:10px;font-size:14px;font-weight:600}
