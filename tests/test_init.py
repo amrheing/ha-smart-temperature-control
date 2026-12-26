@@ -172,6 +172,25 @@ async def test_manual_change_holds_until_next_switch_and_can_be_saved(hass, setu
     assert room.override is None
 
 
+async def test_manual_change_can_be_kept_for_this_period(hass, setup):
+    entry, calls, _ = setup
+    room = _room(entry)
+    room.update(control=True)
+    await hass.async_block_till_done()
+    _trv(hass, "climate.sz_1", 20)
+    await hass.async_block_till_done()
+    _trv(hass, "climate.sz_1", 22)
+    await hass.async_block_till_done()
+    comfort = room.stored["comfort"]
+    await hass.services.async_call("button", "press", {"entity_id": "button.heizung_only_for_this_period"}, blocking=True)
+    await hass.async_block_till_done()
+    assert room.override["kept"] is True
+    assert room.decision.reason == "manual"
+    assert room.decision.target == 22.0
+    assert room.stored["comfort"] == comfort
+    assert hass.states.get("climate.heizung").attributes["override"]["kept"] is True
+
+
 async def test_house_mode_drives_rooms_and_heat_source(hass, setup):
     entry, calls, _ = setup
     house = entry.runtime_data

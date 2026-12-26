@@ -227,6 +227,9 @@
       "save_for_period": {
         "name": "Neuer Planwert"
       },
+      "keep_for_period": {
+        "name": "Nur für diese Periode"
+      },
       "resend": {
         "name": "Jetzt setzen"
       }

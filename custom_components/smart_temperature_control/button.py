@@ -1,4 +1,4 @@
-"""Room buttons: back to plan, save manual value as new plan value, resend."""
+"""Room buttons: back to plan, save manual value as new plan value, keep it for this period, resend."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ async def async_setup_entry(
 ) -> None:
     for room in entry.runtime_data.rooms.values():
         async_add_entities(
-            [RoomButton(room, "back_to_plan"), RoomButton(room, "save_for_period"), RoomButton(room, "resend")],
+            [RoomButton(room, "back_to_plan"), RoomButton(room, "save_for_period"), RoomButton(room, "keep_for_period"), RoomButton(room, "resend")],
             config_subentry_id=room.id,
         )
 
@@ -31,6 +31,8 @@ class RoomButton(RoomEntity, ButtonEntity):
             self.room.clear_override()
         elif self._key == "save_for_period":
             self.room.save_override_as_period_value()
+        elif self._key == "keep_for_period":
+            self.room.keep_override_for_period()
         else:
             self.room._sent.clear()  # noqa: SLF001 - "Jetzt setzen"
             await self.room.async_refresh()

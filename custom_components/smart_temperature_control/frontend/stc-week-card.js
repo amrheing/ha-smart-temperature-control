@@ -396,9 +396,13 @@ class StcRoomsCard extends HTMLElement {
         return `<div class="kv"><span>${ts.attributes.friendly_name || t}</span><span class="${ok || a.resting ? "" : "warn"}">${txt} · Ist ${this._fmt(ts.attributes.current_temperature)}</span></div>`;
       })
       .join("");
-    const manual = a.reason === "manual"
-      ? `<div class="manual"><div><strong>Manuell auf ${this._fmt(a.temperature)} gestellt</strong><br><span>gilt bis ${this._time(a.until)}, danach wieder Plan</span></div>
-           <div class="btns"><button class="pri" data-act="save" data-e="${c}">Neuer Planwert (${a.eco_now ? "Eco" : "Komfort"})</button><button data-act="plan" data-e="${c}">Zurück zum Plan (${this._fmt(a.eco_now ? a.eco : a.comfort)})</button></div></div>`
+    const planValue = this._fmt(a.eco_now ? a.eco : a.comfort);
+    const manual = a.reason === "manual" && !a.override?.kept
+      ? `<div class="manual"><div><strong>Manuell auf ${this._fmt(a.temperature)} gestellt</strong><br><span>Als neuen Planwert übernehmen oder nur bis ${this._time(a.until)}?</span></div>
+           <div class="btns"><button class="pri" data-act="save" data-e="${c}">Neuer Planwert (${a.eco_now ? "Eco" : "Komfort"})</button><button data-act="keep" data-e="${c}">Nur für diese Periode (bis ${this._time(a.until)})</button></div></div>`
+      : "";
+    const back = a.reason === "manual"
+      ? `<button class="back" data-act="plan" data-e="${c}">Zurück zum Plan (${planValue})</button>`
       : "";
     return `<section class="detail">
       ${manual}
@@ -409,6 +413,7 @@ class StcRoomsCard extends HTMLElement {
           <span class="hint">± gilt bis zum nächsten Schaltpunkt</span>
           <button class="round" data-act="step" data-d="0.5" data-e="${c}" ${canStep ? "" : "disabled"} aria-label="Temperatur erhöhen">+</button></div>
         <p class="why c">${this._reasonText(a)}</p>
+        ${back}
         <div class="two">
           <button class="tog${on ? " on" : ""}" data-act="heat" data-e="${c}" data-v="${on ? "off" : "heat"}">Heizung ${on ? "an" : "aus"}</button>
           <button class="tog${zp ? " on" : ""}" data-act="sw" data-e="${sched}" data-v="${zp ? "off" : "on"}">Zeitplan ${zp ? "an" : "aus"}</button>
@@ -452,6 +457,11 @@ class StcRoomsCard extends HTMLElement {
         if (b) this._call("button", "press", { entity_id: b });
         break;
       }
+      case "keep": {
+        const b = this._sib(d.e, "button", "keep_for_period");
+        if (b) this._call("button", "press", { entity_id: b });
+        break;
+      }
       case "sw":
         if (d.e && d.e !== "null") this._call("switch", d.v === "on" ? "turn_on" : "turn_off", { entity_id: d.e });
         break;
@@ -468,6 +478,7 @@ class StcRoomsCard extends HTMLElement {
 
 StcRoomsCard.css = STC_THEME + `
   :host{display:block}
+  .back{display:block;margin:-4px auto 8px;background:none;border:none;padding:6px 8px;font:inherit;font-size:13px;font-weight:600;color:var(--primary-color,#3d8bfd);cursor:pointer}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));grid-auto-flow:row dense;gap:10px}
   button{font-family:inherit;cursor:pointer;color:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none}
   .box{display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px;border-radius:var(--ha-card-border-radius,14px);min-height:44px;

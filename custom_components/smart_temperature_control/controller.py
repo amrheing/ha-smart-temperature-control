@@ -202,6 +202,15 @@ class Room:
         self.house.save()
         self.house.async_request(self)
 
+    def keep_override_for_period(self) -> None:
+        """'Nur für diese Periode': keep the manual value until the next switch, stop asking."""
+        ov = self.stored.get("override")
+        if not ov or ov.get("kept"):
+            return
+        self.stored["override"] = {**ov, "kept": True}
+        self.house.save()
+        self.house.async_request(self)
+
     def clear_override(self) -> None:
         self.stored["override"] = None
         self.house.save()

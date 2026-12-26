@@ -227,6 +227,9 @@
       "save_for_period": {
         "name": "New plan value"
       },
+      "keep_for_period": {
+        "name": "Only for this period"
+      },
       "resend": {
         "name": "Send now"
       }
