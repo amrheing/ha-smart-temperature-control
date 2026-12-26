@@ -1,4 +1,4 @@
-"""Room buttons: back to plan, save manual value for this period, resend."""
+"""Room buttons: back to plan, save manual value as new plan value, resend."""
 
 from __future__ import annotations
 
