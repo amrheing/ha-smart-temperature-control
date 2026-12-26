@@ -398,7 +398,7 @@ class StcRoomsCard extends HTMLElement {
       .join("");
     const manual = a.reason === "manual"
       ? `<div class="manual"><div><strong>Manuell auf ${this._fmt(a.temperature)} gestellt</strong><br><span>gilt bis ${this._time(a.until)}, danach wieder Plan</span></div>
-           <div class="btns"><button class="pri" data-act="save" data-e="${c}">Für diese Periode speichern</button><button data-act="plan" data-e="${c}">Zurück zum Plan</button></div></div>`
+           <div class="btns"><button class="pri" data-act="save" data-e="${c}">Neuer Planwert (${a.eco_now ? "Eco" : "Komfort"})</button><button data-act="plan" data-e="${c}">Zurück zum Plan (${this._fmt(a.eco_now ? a.eco : a.comfort)})</button></div></div>`
       : "";
     return `<section class="detail">
       ${manual}

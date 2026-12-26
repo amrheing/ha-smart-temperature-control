@@ -208,7 +208,7 @@ class Room:
         self.house.async_request(self)
 
     def save_override_as_period_value(self) -> None:
-        """'Für diese Periode speichern': manual value becomes comfort or eco."""
+        """'Neuer Planwert': manual value becomes comfort or eco."""
         ov = self.stored.get("override")
         if not ov:
             return

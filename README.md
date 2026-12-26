@@ -69,7 +69,7 @@ When a room has window contacts and "Thermostate steuern" is on, the thermostats
 
 House: `select` Betriebsart (Normal/Party/Urlaub), `switch` Sommerbetrieb, Wärmeerzeuger steuern and Gäste-Komfort, `time` Party bis, `datetime` Urlaub ab/bis, `sensor` rooms heating (attributes list eco, manual and problem rooms), Nächster Urlaub and Nächster Besuch (start of the next or current calendar event, attributes calendar / end / summary / active; `calendar` lets dashboards and scripts follow the configured calendar).
 
-Per room: `climate` (presets plan/comfort/eco; changing the temperature is a manual change), `switch` Heizung / Zeitplan / Thermostate steuern / Gästeraum, `number` Komfort / Eco, `sensor` room temperature (virtual) and setpoint (with reason), `binary_sensor` Eco period / window / problem / manually changed, `button` back to plan / save for this period / send now.
+Per room: `climate` (presets plan/comfort/eco; changing the temperature is a manual change), `switch` Heizung / Zeitplan / Thermostate steuern / Gästeraum, `number` Komfort / Eco, `sensor` room temperature (virtual) and setpoint (with reason), `binary_sensor` Eco period / window / problem / manually changed, `button` back to plan / new plan value / send now.
 
 ### Priority
 
@@ -94,7 +94,7 @@ type: custom:stc-rooms-card
 # entities: [climate.schlafzimmer_heizung, climate.buro_heizung]  # optional, default: all rooms
 ```
 
-One box per room (room temperature, setpoint, reason). Tapping a box opens the room controller directly below it: setpoint ± (holds until the next switch point), Heizung/Zeitplan/Thermostate steuern, week plan, Komfort/Eco, sensors and thermostats. A manual change shows a box with "Für diese Periode speichern" and "Zurück zum Plan".
+One box per room (room temperature, setpoint, reason). Tapping a box opens the room controller directly below it: setpoint ± (holds until the next switch point), Heizung/Zeitplan/Thermostate steuern, week plan, Komfort/Eco, sensors and thermostats. A manual change shows a box with "Neuer Planwert (Komfort/Eco)" (manual value becomes the plan value) and "Zurück zum Plan (value)" (discard it).
 
 ## Room table and thermostats
 
