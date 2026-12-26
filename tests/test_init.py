@@ -166,7 +166,7 @@ async def test_manual_change_holds_until_next_switch_and_can_be_saved(hass, setu
     assert room.decision.target == 22.0
     assert room.decision.until.hour == 22  # next schedule switch
     assert hass.states.get("binary_sensor.heizung_manually_changed").state == "on"
-    await hass.services.async_call("button", "press", {"entity_id": "button.heizung_save_for_this_period"}, blocking=True)
+    await hass.services.async_call("button", "press", {"entity_id": "button.heizung_new_plan_value"}, blocking=True)
     await hass.async_block_till_done()
     assert room.stored["comfort"] == 22.0
     assert room.override is None
