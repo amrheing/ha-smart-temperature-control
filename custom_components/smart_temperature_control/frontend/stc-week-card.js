@@ -338,7 +338,7 @@ class StcRoomsCard extends HTMLElement {
       const flags = [
         a.control ? "" : '<span class="flag">Lesemodus</span>',
         (a.thermostats || []).length > 1 ? `<span class="flag">${a.thermostats.length} Thermostate</span>` : "",
-        a.problem || a.temperature_source !== "sensors" ? '<span class="flag bad">Problem</span>' : "",
+        a.problem || a.temperature_source === "none" ? '<span class="flag bad">Problem</span>' : "",
       ].join("");
       boxes += `<button class="box${open ? " open" : ""}${a.resting ? " rest" : ""}" data-room="${c}" aria-expanded="${open}">
           <span class="row"><span class="name">${this._name(c, st)}</span></span>
@@ -588,7 +588,7 @@ class StcTableCard extends HTMLElement {
         const control = stcSib(h, c, "switch", "control");
         const zp = sched ? h.states[sched]?.state === "on" : a.schedule_enabled;
         const ctl = control ? h.states[control]?.state === "on" : a.control;
-        const bad = a.problem || a.temperature_source !== "sensors" || (a.devices || []).some((d) => d.issues.length);
+        const bad = a.problem || a.temperature_source === "none" || (a.devices || []).some((d) => d.issues.length);
         const name = stcEsc(a.room || a.friendly_name || c);
         return `<tr>
           <th scope="row"><button class="link" data-act="info" data-e="${c}">${name}</button>${bad ? ' <span class="dot" title="Hinweis"></span>' : ""}</th>

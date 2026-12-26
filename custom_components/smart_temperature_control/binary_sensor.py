@@ -39,4 +39,5 @@ class RoomBinary(RoomEntity, BinarySensorEntity):
             return self.room.window_open
         if self._key == "manual":
             return self.room.override is not None
-        return self.room.problem is not None or self.room.temperature.source != "sensors"
+        # A room without its own sensor (thermostat fallback) is a set-up, not a problem.
+        return self.room.problem is not None or self.room.temperature.source == "none"
