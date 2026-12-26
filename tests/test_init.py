@@ -282,3 +282,14 @@ async def test_retry_counted_when_setpoint_not_taken(hass, setup):
     await hass.async_block_till_done()
     day = next(iter(entry.runtime_data.stats("climate.sz_1").values()))
     assert day.get("retry", 0) >= 1
+
+
+async def test_thermostat_fallback_is_no_problem(hass, setup):
+    entry, _, _ = setup
+    room = _room(entry)
+    assert hass.states.get("binary_sensor.heizung_problem").state == "off"
+    hass.states.async_set("sensor.sz_multi", "unavailable")
+    hass.states.async_set("sensor.sz_ep1", "unavailable")
+    await hass.async_block_till_done()
+    assert room.temperature.source == "thermostats"
+    assert hass.states.get("binary_sensor.heizung_problem").state == "off"
